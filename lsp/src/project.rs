@@ -54,15 +54,21 @@ pub fn normalize_path(path: PathBuf) -> PathBuf {
 }
 
 pub fn preview_png_path(xaml_path: &Path) -> Result<PathBuf, String> {
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+
     let full = normalize_path(fs::canonicalize(xaml_path).unwrap_or_else(|_| xaml_path.to_path_buf()));
-    let parent = full
-        .parent()
-        .ok_or_else(|| "Не удалось определить каталог XAML-файла.".to_string())?;
     let stem = full
         .file_stem()
         .and_then(OsStr::to_str)
         .unwrap_or("preview");
-    let dir = parent.join("obj").join("avalonia-preview");
+    // Keep previews outside the project: files under gitignored directories such as
+    // obj/ are not watched by Zed, and the image tab would not auto-reload.
+    let mut hasher = DefaultHasher::new();
+    full.to_string_lossy().to_lowercase().hash(&mut hasher);
+    let dir = log_dir()
+        .join("previews")
+        .join(format!("{:016x}", hasher.finish()));
     fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать {}: {e}", dir.display()))?;
     Ok(dir.join(format!("{stem}.png")))
 }

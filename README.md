@@ -77,14 +77,14 @@ Optionally bind it in `keymap.json`:
 1. Open your Avalonia project in Zed and trust the worktree when prompted.
 2. Open any `.axaml` file.
 3. Run **Avalonia Preview: Open** (or press `Ctrl+Shift+Alt+V` with the binding above).
-4. The rendered preview opens as `Views/obj/avalonia-preview/<FileName>.png` in a Zed tab.
+4. The rendered preview opens as `%LOCALAPPDATA%\Zed\avalonia-preview\previews\<hash>\<FileName>.png` in a Zed tab.
 5. Edit the XAML — the preview tab refreshes automatically.
 
 Notes:
 
-- Zed's image viewer has no scrollbars; it fits the image to the view on first open if it is larger than the pane. Click `100%` in the toolbar to view it at actual size.
+- Zed's image viewer has no scrollbars; it fits the image to the view on first open if it is larger than the pane. Click `100%` in the toolbar to view it at actual size.\n- Non-Window roots (UserControl, Border, etc.) are wrapped in a sized preview Window (`800x600`, light background) with `x:Class` stripped.
 - Switching between already open XAML tabs without editing them does not trigger a redraw; edit or reopen the file (or run **Avalonia Preview: Open** again for that file).
-- The PNG is written to `obj/avalonia-preview`, which is normally ignored by `.gitignore` in .NET projects.
+- The rendered PNG is stored outside the project in `%LOCALAPPDATA%\Zed\avalonia-preview\previews\<hash>\<FileName>.png`, so the project tree stays clean and Zed watches the file for automatic reloads.
 
 ## Architecture
 
@@ -138,3 +138,4 @@ avalonia-preview-lsp.exe open path\to\View.axaml
 ## License
 
 MIT — see [LICENSE](LICENSE).
+

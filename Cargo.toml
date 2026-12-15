@@ -1,6 +1,6 @@
 [package]
 name = "avalonia-preview"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 
 [lib]
@@ -8,4 +8,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 zed_extension_api = "0.7.0"
+
 

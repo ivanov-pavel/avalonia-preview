@@ -373,7 +373,7 @@ fn run_lsp() -> i32 {
                                         "save": { "includeText": true }
                                     }
                                 },
-                                "serverInfo": { "name": "Avalonia Preview", "version": "0.2.2" }
+                                "serverInfo": { "name": "Avalonia Preview", "version": "0.2.3" }
                             }
                         }),
                     );
@@ -499,3 +499,4 @@ fn run_lsp() -> i32 {
 
 #[allow(dead_code)]
 fn _unused(_: &Path) {}
+
