@@ -1,6 +1,6 @@
 id = "avalonia-preview"
 name = "Avalonia Preview"
-version = "0.2.0"
+version = "0.2.1"
 schema_version = 1
 description = "Live preview of Avalonia AXAML files in Zed using the Avalonia designer protocol."
 authors = ["Ivanov Pavel Gennadievich"]

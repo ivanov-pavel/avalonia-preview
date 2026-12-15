@@ -62,6 +62,10 @@ impl zed::Extension for AvaloniaPreviewExtension {
         let installed_version = std::fs::read_to_string(VERSION_PATH).unwrap_or_default();
         if installed_version.trim() != release.version || !std::path::Path::new(BINARY_PATH).is_file()
         {
+            if let Some(parent) = std::path::Path::new(BINARY_PATH).parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("Failed to create {}: {e}", parent.display()))?;
+            }
             zed::download_file(
                 &asset.download_url,
                 BINARY_PATH,
