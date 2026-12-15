@@ -82,7 +82,9 @@ Optionally bind it in `keymap.json`:
 
 Notes:
 
-- Zed's image viewer has no scrollbars; it fits the image to the view on first open if it is larger than the pane. Click `100%` in the toolbar to view it at actual size.\n- Non-Window roots (UserControl, Border, etc.) are wrapped in a sized preview Window (`800x600`, light background) with `x:Class` stripped.
+- Zed's image viewer has no scrollbars; it fits the image to the view on first open if it is larger than the pane. Click `100%` in the toolbar to view it at actual size.
+- Non-Window roots (UserControl, Border, etc.) are wrapped in a sized preview Window (`800x600`, light background) with `x:Class` stripped.
+- `<Styles>` and `<ResourceDictionary>` files are rendered as a sample control gallery with the file's styles/resources applied automatically; no manual `Design.PreviewWith` is required.
 - Switching between already open XAML tabs without editing them does not trigger a redraw; edit or reopen the file (or run **Avalonia Preview: Open** again for that file).
 - The rendered PNG is stored outside the project in `%LOCALAPPDATA%\Zed\avalonia-preview\previews\<hash>\<FileName>.png`, so the project tree stays clean and Zed watches the file for automatic reloads.
 

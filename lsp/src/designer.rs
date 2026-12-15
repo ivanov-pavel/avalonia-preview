@@ -476,10 +476,7 @@ fn prepare_xaml(xaml: &str) -> String {
     }
     let tag = &xaml[name_start..j];
     let local = tag.rsplit(':').next().unwrap_or(tag);
-    if matches!(
-        local,
-        "Window" | "Application" | "Styles" | "ResourceDictionary"
-    ) {
+    if matches!(local, "Window" | "Application") {
         return xaml.to_string();
     }
     let mut k = j;
@@ -504,6 +501,31 @@ fn prepare_xaml(xaml: &str) -> String {
     let attrs_end = if self_closing { k - 1 } else { k };
     let attrs = &xaml[j..attrs_end];
     let (kept_attrs, mut hoisted_xmlns) = filter_attrs(attrs);
+    if matches!(local, "Styles" | "ResourceDictionary") {
+        if !hoisted_xmlns.contains("xmlns=") {
+            hoisted_xmlns.push_str(" xmlns=\"https://github.com/avaloniaui\"");
+        }
+        if !hoisted_xmlns.contains("xmlns:x=") {
+            hoisted_xmlns.push_str(" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"");
+        }
+        let inner = if self_closing {
+            String::new()
+        } else {
+            match xaml.rfind("</") {
+                Some(pos) if pos > k => xaml[k + 1..pos].to_string(),
+                _ => return xaml.to_string(),
+            }
+        };
+        let gallery = style_gallery();
+        if local == "Styles" {
+            return format!(
+                "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><Window.Styles><Styles>{inner}</Styles></Window.Styles>{gallery}</Window>"
+            );
+        }
+        return format!(
+            "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><Window.Resources>{inner}</Window.Resources>{gallery}</Window>"
+        );
+    }
     if !hoisted_xmlns.contains("xmlns=") {
         hoisted_xmlns.push_str(" xmlns=\"https://github.com/avaloniaui\"");
     }
@@ -527,6 +549,31 @@ fn prepare_xaml(xaml: &str) -> String {
             "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><{tag}{kept_attrs}>{inner}</{tag}></Window>"
         )
     }
+}
+
+fn style_gallery() -> &'static str {
+    r##"<Border Padding="20">
+    <StackPanel Spacing="10">
+      <TextBlock Text="Avalonia Preview - style gallery" FontSize="18" FontWeight="SemiBold" Foreground="#FF202020" />
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <Button Content="Button" />
+        <Button Classes="PushButton" Content="PushButton" />
+        <CheckBox Content="CheckBox" />
+        <RadioButton Content="RadioButton" GroupName="gallery" IsChecked="True" />
+      </StackPanel>
+      <TextBox Text="TextBox sample" />
+      <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
+        <ComboBoxItem Content="Item 1" />
+        <ComboBoxItem Content="Item 2" />
+        <ComboBoxItem Content="Item 3" />
+      </ComboBox>
+      <ProgressBar Minimum="0" Maximum="100" Value="60" />
+      <Slider Minimum="0" Maximum="100" Value="40" />
+      <Border BorderBrush="#FF808080" BorderThickness="1" CornerRadius="4" Padding="10">
+        <TextBlock Text="Border / style sample" Foreground="#FF202020" />
+      </Border>
+    </StackPanel>
+  </Border>"##
 }
 
 fn filter_attrs(attrs: &str) -> (String, String) {
