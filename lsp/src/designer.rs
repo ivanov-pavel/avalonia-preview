@@ -411,7 +411,7 @@ impl DesignerSession {
             *self.pending.lock().unwrap() = Some(tx);
         }
         let payload = bson::doc(vec![
-            ("Xaml", Bson::Str(xaml.to_string())),
+            ("Xaml", Bson::Str(prepare_xaml(xaml))),
             (
                 "AssemblyPath",
                 Bson::Str(self.project.target_path.to_string_lossy().to_string()),
@@ -429,6 +429,156 @@ impl DesignerSession {
             Err(_) => RenderResult::error("Avalonia previewer не прислал кадр (таймаут)."),
         }
     }
+}
+
+/// Avalonia's designer host wraps a non-Window root (e.g. UserControl) in a bare
+/// transparent Window, which renders empty for many controls. Wrap visual roots in
+/// an explicit Window and hoist namespace declarations / drop x:Class so the view
+/// renders standalone at a stable size.
+fn prepare_xaml(xaml: &str) -> String {
+    let bytes = xaml.as_bytes();
+    let mut i = 0usize;
+    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        i = 3;
+    }
+    loop {
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if xaml[i..].starts_with("<?") {
+            if let Some(end) = xaml[i..].find("?>") {
+                i += end + 2;
+                continue;
+            }
+        }
+        if xaml[i..].starts_with("<!--") {
+            if let Some(end) = xaml[i..].find("-->") {
+                i += end + 3;
+                continue;
+            }
+        }
+        break;
+    }
+    if i >= bytes.len() || bytes[i] != b'<' {
+        return xaml.to_string();
+    }
+    let start = i;
+    let mut j = start + 1;
+    let name_start = j;
+    while j < bytes.len()
+        && (bytes[j].is_ascii_alphanumeric()
+            || matches!(bytes[j], b'_' | b'-' | b':' | b'.'))
+    {
+        j += 1;
+    }
+    if j == name_start {
+        return xaml.to_string();
+    }
+    let tag = &xaml[name_start..j];
+    let local = tag.rsplit(':').next().unwrap_or(tag);
+    if matches!(
+        local,
+        "Window" | "Application" | "Styles" | "ResourceDictionary"
+    ) {
+        return xaml.to_string();
+    }
+    let mut k = j;
+    let mut quote: Option<u8> = None;
+    while k < bytes.len() {
+        let b = bytes[k];
+        if let Some(q) = quote {
+            if b == q {
+                quote = None;
+            }
+        } else if b == b'"' || b == b'\'' {
+            quote = Some(b);
+        } else if b == b'>' {
+            break;
+        }
+        k += 1;
+    }
+    if k >= bytes.len() {
+        return xaml.to_string();
+    }
+    let self_closing = k > start && bytes[k - 1] == b'/';
+    let attrs_end = if self_closing { k - 1 } else { k };
+    let attrs = &xaml[j..attrs_end];
+    let (kept_attrs, mut hoisted_xmlns) = filter_attrs(attrs);
+    if !hoisted_xmlns.contains("xmlns=") {
+        hoisted_xmlns.push_str(" xmlns=\"https://github.com/avaloniaui\"");
+    }
+    if !hoisted_xmlns.contains("xmlns:x=") {
+        hoisted_xmlns.push_str(" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"");
+    }
+    let inner = if self_closing {
+        String::new()
+    } else {
+        match xaml.rfind("</") {
+            Some(pos) if pos > k => xaml[k + 1..pos].to_string(),
+            _ => return xaml.to_string(),
+        }
+    };
+    if self_closing {
+        format!(
+            "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><{tag}{kept_attrs} /></Window>"
+        )
+    } else {
+        format!(
+            "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><{tag}{kept_attrs}>{inner}</{tag}></Window>"
+        )
+    }
+}
+
+fn filter_attrs(attrs: &str) -> (String, String) {
+    let bytes = attrs.as_bytes();
+    let mut i = 0usize;
+    let mut kept = String::new();
+    let mut hoisted = String::new();
+    while i < bytes.len() {
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() {
+            break;
+        }
+        let name_start = i;
+        while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' {
+            i += 1;
+        }
+        let name = &attrs[name_start..i];
+        let mut j = i;
+        while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+            j += 1;
+        }
+        let mut val = String::new();
+        if j < bytes.len() && bytes[j] == b'=' {
+            j += 1;
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if j < bytes.len() && (bytes[j] == b'"' || bytes[j] == b'\'') {
+                let q = bytes[j];
+                let vstart = j + 1;
+                j += 1;
+                while j < bytes.len() && bytes[j] != q {
+                    j += 1;
+                }
+                val = attrs[vstart..j.min(attrs.len())].to_string();
+                if j < bytes.len() {
+                    j += 1;
+                }
+            }
+        }
+        i = j;
+        let is_xmlns = name == "xmlns" || name.starts_with("xmlns:");
+        let raw = format!(" {}=\"{}\"", name, val);
+        if is_xmlns {
+            hoisted.push_str(&raw);
+        } else if name != "x:Class" {
+            kept.push_str(&raw);
+        }
+    }
+    (kept, hoisted)
 }
 
 impl Drop for DesignerSession {

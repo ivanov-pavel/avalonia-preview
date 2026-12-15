@@ -1,6 +1,6 @@
 [package]
 name = "avalonia-preview-lsp"
-version = "0.2.0"
+version = "0.2.2"
 edition = "2021"
 
 [[bin]]
@@ -17,3 +17,4 @@ opt-level = "s"
 lto = true
 strip = true
 codegen-units = 1
+
