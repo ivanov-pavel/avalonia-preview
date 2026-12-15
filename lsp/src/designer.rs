@@ -516,14 +516,18 @@ fn prepare_xaml(xaml: &str) -> String {
                 _ => return xaml.to_string(),
             }
         };
-        let gallery = style_gallery();
+        let (inner, preview_with) = extract_preview_with(&inner);
+        let content = match preview_with {
+            Some(preview) if !preview.trim().is_empty() => preview,
+            _ => style_gallery().to_string(),
+        };
         if local == "Styles" {
             return format!(
-                "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><Window.Styles><Styles>{inner}</Styles></Window.Styles>{gallery}</Window>"
+                "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><Window.Styles><Styles>{inner}</Styles></Window.Styles>{content}</Window>"
             );
         }
         return format!(
-            "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><Window.Resources>{inner}</Window.Resources>{gallery}</Window>"
+            "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><Window.Resources>{inner}</Window.Resources>{content}</Window>"
         );
     }
     if !hoisted_xmlns.contains("xmlns=") {
@@ -549,6 +553,32 @@ fn prepare_xaml(xaml: &str) -> String {
             "<Window{hoisted_xmlns} Width=\"800\" Height=\"600\" Background=\"#FFF3F3F3\"><{tag}{kept_attrs}>{inner}</{tag}></Window>"
         )
     }
+}
+
+fn extract_preview_with(inner: &str) -> (String, Option<String>) {
+    let Some(start) = inner.find("<Design.PreviewWith") else {
+        return (inner.to_string(), None);
+    };
+    let after_start = &inner[start..];
+    let Some(open_end_rel) = after_start.find('>') else {
+        return (inner.to_string(), None);
+    };
+    let open_tag = &after_start[..=open_end_rel];
+    let self_closing = open_tag.trim_end().ends_with("/>");
+    let mut rest = String::with_capacity(inner.len());
+    rest.push_str(&inner[..start]);
+    if self_closing {
+        rest.push_str(&inner[start + open_end_rel + 1..]);
+        return (rest, Some(String::new()));
+    }
+    let content_start = start + open_end_rel + 1;
+    let Some(close_rel) = inner[content_start..].find("</Design.PreviewWith>") else {
+        return (inner.to_string(), None);
+    };
+    let content = inner[content_start..content_start + close_rel].to_string();
+    let close_end = content_start + close_rel + "</Design.PreviewWith>".len();
+    rest.push_str(&inner[close_end..]);
+    (rest, Some(content))
 }
 
 fn style_gallery() -> &'static str {
